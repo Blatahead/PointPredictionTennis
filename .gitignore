@@ -1,0 +1,30 @@
+# --- Data ---------------------------------------------------------------
+# Course and lab material (not part of the project)
+data/courses/
+data/labs/
+
+# Raw data: ~900 MB cloned repo, CC BY-NC-SA 4.0 (see README to download it)
+data/raw/
+
+# --- Working files --------------------------------------------------------
+ai-governance/_working_error_log.md
+
+# --- Python ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.env
+
+# --- Jupyter --------------------------------------------------------------
+.ipynb_checkpoints/
+
+# --- Editors / OS ---------------------------------------------------------
+.vscode/
+.idea/
+.claude/
+.DS_Store
+Thumbs.db
+desktop.ini
