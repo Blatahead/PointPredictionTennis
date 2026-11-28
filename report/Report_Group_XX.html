@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Report Group XX: Break points in Grand Slam tennis</title>
+<style>
+  @page { size: A4; margin: 18mm 17mm 18mm 17mm; }
+  :root { --ink:#111; --ink2:#444; --rule:#d9d8d3; --accent:#2a78d6; --soft:#f3f6fb; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; line-height: 1.42; color: var(--ink); background: #fff; margin: 0; }
+  h1 { font-size: 18pt; margin: 0 0 4px; line-height: 1.2; }
+  h2 { font-size: 13pt; margin: 18px 0 6px; padding-bottom: 3px; border-bottom: 1.5px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 12px 0 4px; break-after: avoid; }
+  p { margin: 0 0 7px; text-align: justify; }
+  ul, ol { margin: 0 0 7px; padding-left: 18px; }
+  li { margin-bottom: 2px; }
+  .meta { color: var(--ink2); font-size: 9.5pt; margin-bottom: 10px; }
+  .box { background: var(--soft); border-left: 3px solid var(--accent); padding: 7px 10px; margin: 8px 0 10px; font-size: 9.4pt; break-inside: avoid; }
+  table { border-collapse: collapse; width: 100%; font-size: 8.8pt; margin: 6px 0 4px; break-inside: avoid; }
+  th, td { border-bottom: 1px solid var(--rule); padding: 3px 5px; text-align: left; vertical-align: top; }
+  th { background: #f4f4f1; font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.best td { font-weight: 600; }
+  .cap { font-size: 8.6pt; color: var(--ink2); margin: 2px 0 10px; }
+  figure { margin: 8px 0 10px; break-inside: avoid; text-align: center; }
+  figure img { max-width: 100%; }
+  figcaption { font-size: 8.6pt; color: var(--ink2); text-align: left; margin-top: 2px; }
+  .two { display: flex; gap: 10px; }
+  .two figure { flex: 1; }
+  code { font-family: Consolas, monospace; font-size: 8.8pt; background: #f4f4f1; padding: 0 2px; }
+  .refs li { font-size: 9pt; margin-bottom: 4px; }
+  .pb { break-before: page; }
+</style>
+</head>
+<body>
+
+<h1>Why do servers lose break points?<br><span style="font-weight:400;font-size:13pt">Predicting point outcomes in Grand Slam singles from the pre-point match state</span></h1>
+<div class="meta">Group XX · RINGOT Tom, LARTIGUE Alexandre, BIRON Antonin, HALMAERT Lois · ESILV A4, Machine Learning 2026-2027 · Data &amp; AI specialisation</div>
+
+<div class="box"><b>Use of AI tools.</b> An AI coding assistant (Claude, Anthropic, used through Claude Code) was used as an engineering accelerator: to draft notebook code, run experiments and draft parts of this report. Every number in this report comes from the executed notebooks. The errors the assistant made and how they were caught are recorded in <code>ai-governance/AI_AUDIT.md</code>; the prompts used for high-stakes decisions are in <code>PROMPT_LOG.md</code>; module ownership is in <code>CONTRIBUTIONS.md</code>. The team made the design decisions (task, split, feature set, final model).</div>
+
+<h2>1. Business case</h2>
+<p><b>Problem.</b> During a Grand Slam match, a coach, an analyst or a broadcaster would like to know, before each point, how likely the server is to win it. Break points matter most: they decide who wins a service game, and this is where tactical decisions have the greatest effect.</p>
+<p><b>Objective.</b> (1) Estimate, before each point, the probability that the server wins it, and do better than the rule "the server always wins" in log-loss on later, unseen tournaments. (2) Answer a question that came out of our exploration: <i>servers win fewer break points; is it a pressure effect, or only because the players who face break points are already serving badly?</i></p>
+<p><b>Link to Data &amp; AI.</b> The project is a supervised learning pipeline on 1.9 million records: leakage-safe feature engineering, a temporal evaluation protocol, model comparison with uncertainty, probability calibration and a statistical test with clustered errors.</p>
+
+<h2>2. Dataset and source</h2>
+<ul>
+<li><b>Point data.</b> Jeff Sackmann's Grand Slam point-by-point data, read from the archival mirror <code>github.com/Aneeshers/tennis-sackmann-archive</code> (commit 8373358; licence CC BY-NC-SA 4.0). 49 singles tournament-years (2011-2024), <b>1,922,136 points</b>, 65 columns, 10,508 matches, men's and women's draws. From 2022 only the US Open and Wimbledon are available.</li>
+<li><b>Rankings.</b> Each player's ranking and ranking points at the <i>start</i> of the tournament, from Sackmann's ATP and WTA match files in the same mirror. Only these two columns are used, never a result.</li>
+<li><b>Target.</b> <code>server_won</code> = 1 if the point winner is the server. The server wins 61.3% of usable points (men 63.9%, women 57.0%): a mild imbalance (1:1.58).</li>
+<li><b>Limitations.</b> Grand Slams only; no clay after 2021; the mirror does not certify identity with the upstream repository; detailed shot data (rally, serve placement) are missing in most files and describe the current point anyway.</li>
+</ul>
+
+<h2>3. Data exploration</h2>
+<p><b>The score columns are recorded after the point.</b> On the first point of a match won by player 2, the same row already shows the score 0-15. Over all data, the change of the points-won counter on the point's own row identifies the winner in 99.27% of points. Used directly, these columns would be target leakage; we rebuild the pre-point state from the previous point of the same match (Section 6).</p>
+<p><b>Missing values follow the data provider.</b> The games and sets counters are 100% empty in the Australian Open and Roland Garros files of 2018-2021 (8 of 49 files). 640 rows have no point winner or server, and 10,599 more are placeholder rows coded 0 (for example <code>PointNumber = "0X"</code>): 11,239 rows (0.58%) have no usable target.</p>
+<div class="two">
+<figure><img src="figures/w1_server_rate_by_year.png"><figcaption>Fig. 1. Server win rate by year and draw. The men's rate is stable (63-65%); the women's rate rises by about 2 points (drift).</figcaption></figure>
+<figure><img src="figures/w2_rate_by_rank_gap.png"><figcaption>Fig. 2. Server win rate by ranking-gap decile (training years): from 57.5% to 70.2% (men) and from 51.2% to 62.7% (women).</figcaption></figure>
+</div>
+<div class="two">
+<figure><img src="figures/w2_rate_by_game_score.png"><figcaption>Fig. 3. Server win rate by score before the point (training years): 65.9% at 40-0, 55.9% at 0-40. Part of this is selection: strong servers reach 40-0 more often.</figcaption></figure>
+<figure><img src="figures/w2_rate_break_points.png"><figcaption>Fig. 4. On break points the server wins 60.7% vs 64.1% (men) and 54.7% vs 57.1% (women). Within ranking-gap terciles the drop remains (men -2.5 to -3.1 points, women -1.7 to -2.0).</figcaption></figure>
+</div>
+<p>Points of the same match are not independent (same players, same day). This drives two choices: cross-validation grouped by match, and confidence intervals computed by resampling matches.</p>
+
+<h2>4. Formalisation of the problem</h2>
+<p>Binary classification. For point <i>i</i>, let <b>x</b><sub>i</sub> be the match state known before the point and y<sub>i</sub> &isin; {0,1} the event "the server wins". We learn h(<b>x</b>) = P(y = 1 | <b>x</b>) by minimising the empirical log-loss
+&minus;(1/n) &Sigma; [y<sub>i</sub> log h(<b>x</b><sub>i</sub>) + (1&minus;y<sub>i</sub>) log(1&minus;h(<b>x</b><sub>i</sub>))].
+Log-loss is the primary metric because the useful output is a probability; Brier score, ROC-AUC and accuracy are reported. Accuracy cannot rank models here: always predicting "server" already gives about 61%.</p>
+<ul>
+<li><b>Features</b> (26 built, 12 kept, all from the server's side): draw; sets, games and points of server and returner before the point; tiebreak, deciding set, break point, game point, deuce/advantage; previous point; server's and returner's serve record so far in the match (smoothed towards the training mean); log-ranks, ranking gap, ranking points, rank-missing flag.</li>
+<li><b>Split by year</b> (fixed in the specification): train 2011-2021 (1,630,664 points, 8,979 matches), validation 2022 (92,206 points, 503 matches) for all choices, test 2023-2024 (185,511 points, 1,011 matches) used once. No match is in two sets.</li>
+</ul>
+
+<h2>5. Models</h2>
+<table>
+<tr><th>Model</th><th>Role</th><th>Settings (tuned by grouped 5-fold CV on 2,000 training matches)</th></tr>
+<tr><td>B0 server rule</td><td>floor, no learning</td><td>P = training server rate (61.2%)</td></tr>
+<tr><td>B1 logistic regression</td><td>Week 2 baseline</td><td>14 features: score state, draw, ranking gap</td></tr>
+<tr><td><b>Logistic regression</b></td><td>course model, <b>final model</b></td><td>12 selected features, C = 0.001</td></tr>
+<tr><td>Decision tree</td><td>course model</td><td>max_depth 8, min_samples_leaf 3000</td></tr>
+<tr><td>Random forest</td><td>course model (bagging)</td><td>200 trees, max_depth 10, min_samples_leaf 200</td></tr>
+<tr><td>Gradient boosting (HistGB)</td><td>course model (boosting)</td><td>learning rate 0.02, 200 iterations, 15 leaves, min_samples_leaf 1000, L2 10</td></tr>
+<tr><td>MLP neural network</td><td>out-of-course algorithm</td><td>2 hidden layers (64, 32), ReLU, Adam, alpha 0.01, early stopping</td></tr>
+<tr><td>Soft voting</td><td>ensemble</td><td>average of tuned logistic regression and gradient boosting</td></tr>
+</table>
+<p>All models are scikit-learn <code>Pipeline</code>s: median imputation and scaling are fitted on training folds only. <b>Feature selection</b> used the embedded L1 method (Lab 4): 12 features give the same CV log-loss as 26 (0.66208 vs 0.66203); we kept the 11 features selected in at least 90% of 50 bootstrap resamples of matches and added <code>break_point</code> back on purpose, as it is the variable of our research question. <b>Out-of-course algorithm.</b> The MLP is justified by Grinsztajn et al. (2022), who show that on tabular data tree ensembles usually beat neural networks; this gives a testable prediction for our data.</p>
+
+<h2>6. Obstacles and how we handled them</h2>
+<table>
+<tr><th style="width:22%">Obstacle</th><th>Handling and evidence</th></tr>
+<tr><td>Target leakage (post-point score)</td><td>Pre-point state rebuilt from the previous point of the same match and reset at each game and set; every raw score, counter and shot column excluded. Our rebuilt game number matches the raw one on 99.994% of points.</td></tr>
+<tr><td>Missing counters (8 files)</td><td>Games and sets rebuilt from the sequence of point winners for all files; 99.977% agreement with the raw counters where they exist.</td></tr>
+<tr><td>Corrupted data</td><td>11,239 rows without target and 15 matches whose set or game number goes backwards (2,516 rows) removed. A first version of this filter, written by the AI assistant, wrongly removed 8,437 matches; caught by the cleaning log (AI_AUDIT).</td></tr>
+<tr><td>Joining rankings by name</td><td>Exact name, then initial + surname, then unique surname within the same tournament and draw; both players linked in 97.38% of matches. The surname rule was replayed on 13,554 players with a known exact match: 100% correct; ambiguous names left unmatched.</td></tr>
+<tr><td>Non-independent points</td><td>GroupKFold by match for CV; bootstrap over matches for intervals; standard errors clustered by match for the break-point test.</td></tr>
+<tr><td>Overfitting</td><td>Decision tree: CV log-loss best at depth 5 (0.66286), 0.698 at depth 8 and 5.82 at depth 20 while training log-loss keeps falling. Untuned random forest: 0.631 (train) vs 0.663 (CV), fixed by tuning leaf size and depth.</td></tr>
+<tr><td>Underfitting</td><td>Logistic regression has equal train and CV log-loss (0.66198 vs 0.66204); non-linear models were tried but did not do better (Section 7).</td></tr>
+<tr><td>Class imbalance</td><td>Mild (61/39). class_weight and SMOTE (inside CV) raised validation log-loss from 0.6607 to 0.6871 and pushed the mean prediction to 50.4% for 61.8% observed: they destroy calibration, so natural rates are kept.</td></tr>
+<tr><td>Feature-selection leakage (Lab 4)</td><td>Selection before vs inside CV: 0.66483 vs 0.66473, no visible bias because n &gt;&gt; d; selection is inside the pipeline anyway.</td></tr>
+<tr><td>Drift over time</td><td>Women's server rate rises; checked on validation and test with calibration-in-the-large (Section 7).</td></tr>
+<tr><td>Computation</td><td>Model comparison on a fixed subsample of 2,000 matches; selected models refitted on all training years. An L1 solver choice (<code>saga</code>) made a first run last over 14 hours; replaced by <code>liblinear</code> (AI_AUDIT).</td></tr>
+</table>
+
+<h2 class="pb">7. Model comparison with uncertainty</h2>
+<h3>7.1 Validation 2022 (model selection)</h3>
+<table>
+<tr><th>Model</th><th class="n">CV log-loss (train, 5 folds)</th><th class="n">Val. log-loss</th><th class="n">Val. ROC-AUC</th><th class="n">Val. log-loss, break points</th></tr>
+<tr><td>B0 server rule</td><td class="n">&ndash;</td><td class="n">0.66519</td><td class="n">0.500</td><td class="n">0.67994</td></tr>
+<tr><td>B1 logistic (Week 2)</td><td class="n">0.66276 &plusmn; 0.0012</td><td class="n">0.66087</td><td class="n">0.555</td><td class="n">0.67626</td></tr>
+<tr><td>Decision tree</td><td class="n">0.66266 &plusmn; 0.0012</td><td class="n">0.66126</td><td class="n">0.554</td><td class="n">0.67652</td></tr>
+<tr class="best"><td>Logistic regression (final)</td><td class="n">0.66204 &plusmn; 0.0013</td><td class="n">0.66066</td><td class="n">0.557</td><td class="n">0.67651</td></tr>
+<tr><td>Random forest</td><td class="n">0.66214 &plusmn; 0.0013</td><td class="n">0.66063</td><td class="n">0.556</td><td class="n">0.67614</td></tr>
+<tr><td>MLP neural network</td><td class="n">0.66270 &plusmn; 0.0015</td><td class="n">0.66063</td><td class="n">0.557</td><td class="n">0.67628</td></tr>
+<tr><td>Gradient boosting</td><td class="n">0.66208 &plusmn; 0.0013</td><td class="n">0.66059</td><td class="n">0.557</td><td class="n">0.67587</td></tr>
+<tr><td>Soft voting</td><td class="n">0.66198 &plusmn; 0.0013</td><td class="n">0.66057</td><td class="n">0.557</td><td class="n">0.67613</td></tr>
+</table>
+<p class="cap">CV: mean &plusmn; standard deviation over 5 folds grouped by match (2,000-match subsample). Validation: models refitted on all training years.</p>
+<p>All learned models beat the server rule by about 0.0045, but the gaps between them (at most 0.0007) are smaller than one CV standard deviation (about 0.0013). The MLP does not beat gradient boosting, as Grinsztajn et al. (2022) predict. <b>Choice of the final model (made on validation, before the test):</b> the tuned logistic regression, the simplest model within noise of the best, whose coefficients can be explained one by one.</p>
+<p><b>State of the art.</b> Illum et al. (2025) report test ROC-AUC 0.569 (first serve) and 0.535 (second serve) on men's Wimbledon and US Open 2016-2020. On the closest subset we can test (men, Wimbledon and US Open 2022), our models reach 0.543-0.547. The comparison is not strict: they split first and second serves and use serve placement, both only known during the point, and split matches at random rather than by year.</p>
+
+<h3>7.2 Test 2023-2024 (final evaluation, used once)</h3>
+<table>
+<tr><th>Model</th><th class="n">Log-loss [95% CI]</th><th class="n">ROC-AUC [95% CI]</th><th class="n">Accuracy</th><th class="n">Break points: log-loss [95% CI]</th></tr>
+<tr><td>B0 server rule</td><td class="n">0.6649 [0.6631, 0.6664]</td><td class="n">0.500</td><td class="n">61.9%</td><td class="n">0.6766 [0.6731, 0.6802]</td></tr>
+<tr><td>B1 logistic (Week 2)</td><td class="n">0.6596 [0.6577, 0.6613]</td><td class="n">0.561 [0.557, 0.564]</td><td class="n">61.9%</td><td class="n">0.6718 [0.6689, 0.6746]</td></tr>
+<tr class="best"><td>Final logistic regression</td><td class="n">0.6590 [0.6570, 0.6607]</td><td class="n">0.564 [0.560, 0.567]</td><td class="n">61.9%</td><td class="n">0.6712 [0.6682, 0.6741]</td></tr>
+</table>
+<p class="cap">95% intervals from 1,000 bootstrap resamples of matches (points of a match kept together). 185,511 points, 17,015 break points.</p>
+<p><b>Paired differences</b> (same resampled matches for both models): final &minus; B0 = <b>&minus;0.0059 [&minus;0.0066, &minus;0.0053]</b> on all points and &minus;0.0054 [&minus;0.0074, &minus;0.0034] on break points; final &minus; B1 = &minus;0.0007 [&minus;0.0009, &minus;0.0004] (break points: &minus;0.00057 [&minus;0.00112, &minus;0.00003], borderline). The gain over the server rule is small in absolute terms but clearly not noise; accuracy is identical to the rule, confirming that accuracy could not rank the models.</p>
+<div class="two">
+<figure><img src="figures/w4_test_logloss_ci.png"><figcaption>Fig. 5. Test log-loss with 95% bootstrap intervals.</figcaption></figure>
+<figure><img src="figures/w3_tree_depth_curve.png"><figcaption>Fig. 6. Decision tree: training vs cross-validated log-loss (log scale). Overfitting beyond depth 5.</figcaption></figure>
+</div>
+
+<h3>7.3 Is there a pressure effect on break points?</h3>
+<p>Logistic regression (statsmodels) of <code>server_won</code> on the 12 features, with standard errors clustered by match. Once the in-game score, the ranking gap and the server's in-match serve rate are controlled, the break-point coefficient is <b>0.0007 [&minus;0.012, 0.014], p = 0.91</b> on the training years, and <b>0.026 [&minus;0.014, 0.065], p = 0.20</b> on the test years, although the raw gap on the test years is &minus;2.9 points (59.3% vs 62.1%). The lower break-point rate is explained by <i>who</i> reaches break points: servers who are already serving badly in that match. In the final model the two largest standardised coefficients are the ranking gap (0.106) and the in-match serve rate (0.104); the break-point coefficient is 0.0001.</p>
+
+<h3>7.4 Calibration and failure modes</h3>
+<div class="two">
+<figure><img src="figures/w4_test_calibration.png"><figcaption>Fig. 7. Calibration of the final model by draw (test).</figcaption></figure>
+<figure><img src="figures/w4_failure_modes.png"><figcaption>Fig. 8. Log-loss gain over the server rule by group (test, 95% CI).</figcaption></figure>
+</div>
+<ul>
+<li><b>Similar rankings.</b> The gain is smallest when players have similar rankings: 4.3 [3.3, 5.3] &times; 10<sup>&minus;3</sup>, vs 7.4 [6.1, 8.8] when the server is better ranked. The reference paper reports the same weakness. The gain is positive in every group.</li>
+<li><b>Drift.</b> Predictions are below the observed server rate by 0.2 to 1.0 points on the test years, most for the women's draw in 2024 (&minus;1.04 points): the model, trained on 2011-2021, misses the rising server rate.</li>
+<li><b>Coverage.</b> The test years contain only hard court and grass; behaviour on clay after 2021 is untested.</li>
+<li><b>Break-point test.</b> <code>break_point</code> is a function of the in-game score, so the test measures the effect beyond a linear score effect; a non-linear pressure effect at other key scores is not ruled out.</li>
+</ul>
+
+<h2>8. Conclusion</h2>
+<p>A simple, calibrated logistic regression on 12 pre-point features beats the rule "the server always wins" on unseen years (test log-loss 0.6590 vs 0.6649, paired 95% interval of the difference [&minus;0.0066, &minus;0.0053]), on all points and on break points. More complex models (random forest, gradient boosting, a neural network, an ensemble) were not better within the uncertainty of our evaluation. For the business question, the answer is that <b>break points are not lost because of pressure</b>: the drop in the server's win rate on break points disappears once we account for how well the server is serving in that match, on both training and test years. For a coach, the signal to watch is the server's in-match serve record, before break points occur. Next steps: model the time drift (recent years, year feature), test on clay, and turn point probabilities into game and match win probabilities.</p>
+
+<h2>9. References</h2>
+<ol class="refs">
+<li>Sackmann, J. <i>tennis_slam_pointbypoint</i>, <i>tennis_atp</i> and <i>tennis_wta</i> (GitHub repositories). Read through the archival mirror Aneeshers, <i>tennis-sackmann-archive</i>, github.com/Aneeshers/tennis-sackmann-archive (commit 8373358). Licence CC BY-NC-SA 4.0.</li>
+<li>Illum, M., Mikkelsen, H. C. B., &amp; Hovad, E. (2025). <i>Analysis of points outcome in ATP Grand Slam Tennis using big data and machine learning</i>. arXiv:2506.05866.</li>
+<li>Pedregosa, F. et al. (2011). Scikit-learn: Machine Learning in Python. <i>Journal of Machine Learning Research</i>, 12, 2825-2830.</li>
+<li>Grinsztajn, L., Oyallon, E., &amp; Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on typical tabular data? <i>NeurIPS 2022, Datasets and Benchmarks Track</i>.</li>
+<li>Chawla, N. V., Bowyer, K. W., Hall, L. O., &amp; Kegelmeyer, W. P. (2002). SMOTE: Synthetic Minority Over-sampling Technique. <i>Journal of Artificial Intelligence Research</i>, 16, 321-357.</li>
+<li>Lemaître, G., Nogueira, F., &amp; Aridas, C. K. (2017). Imbalanced-learn: A Python Toolbox to Tackle the Curse of Imbalanced Datasets in Machine Learning. <i>Journal of Machine Learning Research</i>, 18(17), 1-5.</li>
+<li>Seabold, S., &amp; Perktold, J. (2010). Statsmodels: Econometric and statistical modeling with Python. <i>Proceedings of the 9th Python in Science Conference</i>.</li>
+<li>Ruta et al. (2025). ChatGPT for Univariate Statistics: Validation of AI-Assisted Data Analysis in Healthcare Research. <i>Journal of Medical Internet Research</i> (PMC11845875). Cited in the course governance policy.</li>
+</ol>
+
+<h2>Appendix: reproduction</h2>
+<p>Install the pinned versions in <code>requirements.txt</code> (Python 3.14.7), clone the data mirror into <code>data/raw/</code> (command in <code>README.md</code>), then run the notebooks in order: Week 1 (exploration), Week 2 (preparation and baseline; writes <code>data/processed/points_features.parquet</code>), Week 3 (models), Week 4 (final evaluation). All random seeds are fixed (42). Week 3 takes about one hour on a 6-core laptop.</p>
+
+</body>
+</html>

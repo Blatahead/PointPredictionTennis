@@ -1,0 +1,40 @@
+# CONTRIBUTIONS.md: module ownership
+
+**Status: proposal to be confirmed by the team before submission.** Owners are taken from the work plan of the
+Week 1 specification, except that M3 and M4 (Weeks 3 and 4) are now owned jointly by LARTIGUE Alexandre and
+HALMAERT Lois. Each owner must be able to explain every function, hyperparameter and library call of their
+module in the oral defence, and must author at least one entry in `PROMPT_LOG.md` and one in `AI_AUDIT.md`.
+
+## Ownership matrix
+
+| Module | Content | Notebook sections | Owner |
+|---|---|---|---|
+| M1 · Data and leakage | data check, exploration, cleaning, rebuild of the pre-point state, rankings join, split | Week 1 (all); Week 2 sections 1-7 | RINGOT Tom |
+| M2 · Baseline and evaluation protocol | feature exploration, break-point exploration, B0 / B1 baselines, grouped CV, metrics, calibration | Week 2 sections 8-10 | BIRON Antonin |
+| M3 · Standard models | decision tree depth study, logistic regression, random forest, gradient boosting, L1 feature selection and stability, leakage demonstration, tuning, class imbalance | Week 3 sections A-D | LARTIGUE Alexandre, HALMAERT Lois (joint) |
+| M4 · Advanced model and final evaluation | MLP (out-of-course), soft voting, comparison with arXiv 2506.05866, break-point test, error analysis, test set with bootstrap CIs | Week 3 sections E-G; Week 4 | LARTIGUE Alexandre, HALMAERT Lois (joint) |
+| Report and oral | report, figures, governance files | `report/`, `ai-governance/` | all members |
+
+## Use of AI tools (disclosure)
+
+* **Tool.** Claude (Anthropic) through Claude Code, in a session driven by RINGOT Tom on 25-26 November 2026.
+* **What the AI did.** Drafted the notebook code and the figure code, executed the notebooks, drafted the
+  interpretation text, the report text and these governance files, and read the course material and the reference
+  paper (through a sub-agent).
+* **What the team decided.** Topic and dataset (Week 1 specification), keeping both draws, adding rankings, the
+  break-point research question, the selected feature set, the final model (see `PROMPT_LOG.md`, P2-P5).
+* **How AI output was checked.** Consistency checks inside the notebooks (rebuilt score vs raw data, name join
+  replayed on known players, leakage test), inspection of every figure, and comparison of every written claim with
+  the executed outputs. 13 flaws found and fixed are listed in `AI_AUDIT.md` (11 in AI outputs, 2 in the Week 1
+  specification draft).
+* **Not yet done (to complete before submission).** Each owner reviews their module, records what they changed or
+  verified themselves, and adds their own entries to `PROMPT_LOG.md` and `AI_AUDIT.md`.
+
+## Per-member review record (to be completed by each member)
+
+| Member | Module | What I verified or changed myself | PROMPT_LOG entry | AI_AUDIT entry |
+|---|---|---|---|---|
+| RINGOT Tom | M1 | | P1-P5 | |
+| BIRON Antonin | M2 | Reviewed Week 2 sections 8-10 with the AI explaining each step (exploration, baselines B0/B0b/B1, GroupKFold, metric choice, calibration). Checked and validated the Plotly figures of these sections. Added the missing legends and corrected text labels so the figures can be read on their own. Asked the AI for an audit of my sections (P7) and decided to keep GroupKFold by match with a stated limitation, and add a bootstrap over matches showing the break-point drop is not noise (section 8). | P7 | A12 |
+| LARTIGUE Alexandre | M3 + M4 (joint) | | | |
+| HALMAERT Lois | M3 + M4 (joint) | | | |
