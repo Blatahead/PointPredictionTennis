@@ -4,7 +4,7 @@
 text. Session of 25-26 November 2026.
 
 **Scope.** Every entry below happened in this project and is reproducible from the notebooks or from the session
-history. Nothing is invented. Entries A1-A12 are flaws produced by the AI assistant. Entries S1-S2 were found in the
+history. Nothing is invented. Entries A1-A16 are flaws produced by the AI assistant. Entries S1-S2 were found in the
 Week 1 specification draft; whether that draft was written with an AI tool must be confirmed by the team before
 submission.
 
@@ -32,7 +32,10 @@ rewrite, the entries of their module.
 | A10 | M4 | Refactor into notebooks broke execution order (`NameError`) | low | cell order fixed |
 | A11 | M4 | Tooling: encoding crash, ineffective fix | low | UTF-8 output files |
 | A12 | M2 | Week 2 figures hard to read without the notebook (missing legends, unclear text labels) | low | legends added, labels rewritten (human review) |
-| S1 | M1 | Rows without target under-counted (640 vs 11,239) | medium | count of values outside {1,2} |
+| S1 | M1 | Rows without target under-counted (640 vs 11,239) | medium | count of values outside {1,2} || A13 | M4 | MLP early stopping monitors accuracy, which stays at the trivial level; stopping epoch set by noise | medium | measured on the same folds: CV log-loss 0.66270 vs 0.66235 (fixed 5-10 epochs); notebook cell to update |
+| A14 | M3 / M4 | "Gaps within one CV standard deviation" uses the unpaired SD; paired SD is 13-26 times smaller | medium | paired differences computed; wording to correct |
+| A15 | M3 | Features selected on the whole CV subsample, then used inside CV | low | measured effect nil (0.66204 vs 0.66203) |
+| A16 | M3 / M4 | Text not tied to the code (RF "default leaves", hard-coded model descriptions, error analysis on a non-final model) | low | wording to correct |
 
 Leakage check required by the governance policy: no scaler, imputer, feature selector or SMOTE is fitted before
 the train/validation split. All of them are inside scikit-learn / imbalanced-learn `Pipeline`s fitted on training
