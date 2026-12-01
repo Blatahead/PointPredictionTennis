@@ -32,10 +32,11 @@ rewrite, the entries of their module.
 | A10 | M4 | Refactor into notebooks broke execution order (`NameError`) | low | cell order fixed |
 | A11 | M4 | Tooling: encoding crash, ineffective fix | low | UTF-8 output files |
 | A12 | M2 | Week 2 figures hard to read without the notebook (missing legends, unclear text labels) | low | legends added, labels rewritten (human review) |
-| S1 | M1 | Rows without target under-counted (640 vs 11,239) | medium | count of values outside {1,2} || A13 | M4 | MLP early stopping monitors accuracy, which stays at the trivial level; stopping epoch set by noise | medium | measured on the same folds: CV log-loss 0.66270 vs 0.66235 (fixed 5-10 epochs); notebook cell to update |
+| A13 | M4 | MLP early stopping monitors accuracy, which stays at the trivial level; stopping epoch set by noise | medium | measured on the same folds: CV log-loss 0.66270 vs 0.66235 (fixed 5-10 epochs); notebook cell to update |
 | A14 | M3 / M4 | "Gaps within one CV standard deviation" uses the unpaired SD; paired SD is 13-26 times smaller | medium | paired differences computed; wording to correct |
 | A15 | M3 | Features selected on the whole CV subsample, then used inside CV | low | measured effect nil (0.66204 vs 0.66203) |
 | A16 | M3 / M4 | Text not tied to the code (RF "default leaves", hard-coded model descriptions, error analysis on a non-final model) | low | wording to correct |
+| S1 | M1 | Rows without target under-counted (640 vs 11,239) | medium | count of values outside {1,2} |
 
 Leakage check required by the governance policy: no scaler, imputer, feature selector or SMOTE is fitted before
 the train/validation split. All of them are inside scikit-learn / imbalanced-learn `Pipeline`s fitted on training
@@ -150,6 +151,62 @@ Lab 4 demonstration of the leakage trap, labelled as such.
   correct and left unchanged.
 * **Lesson.** An AI-generated figure that is numerically right can still fail its purpose; each figure must be
   readable without the code (course rule: "check axes labels, scale, units").
+
+
+### A13 (M4) · MLP early stopping monitors accuracy, not log-loss
+* **Flaw.** The AI wrote `MLPClassifier(..., early_stopping=True, n_iter_no_change=5, ...)` for the out-of-course
+  model. In scikit-learn the internal validation score of this classifier is its accuracy, but the project metric is
+  log-loss on a 61/39 target.
+* **How it was caught.** Audit prompt P8, item 5. Checked by execution on the 2,000-match CV subsample: the validation
+  scores stay between 0.6087 and 0.6105 while the majority-class accuracy is 0.6104, so training stopped at epoch 19
+  on differences of about 0.0005 (tolerance 0.0001). The internal validation split is also random by point, not
+  grouped by match (documented in the notebook, but unaddressed).
+* **Root cause.** Default behaviour of the library accepted without checking which metric drives the stopping rule.
+* **Fix (measured, not yet applied in the notebook).** Same folds, same architecture (64, 32), alpha 0.01: CV
+  log-loss 0.66270 (sd 0.00149) with early stopping on accuracy vs 0.66236 (sd 0.00131) with `early_stopping=False`
+  and 5 epochs, 0.66235 with 10, 0.66243 with 20 and 40. The MLP stays behind logistic regression (0.66204), so the
+  conclusion "the MLP does not beat gradient boosting" is unchanged. The notebook cells and the report numbers must be
+  updated after re-running with a fixed number of epochs chosen by grouped CV.
+* **Lesson.** A library default can optimise a different metric from the one the project reports.
+
+### A14 (M3 / M4) · Wrong yardstick for "within noise"
+* **Flaw.** The summary cell and report 7.1 state that the gaps between models (at most 0.0007) are smaller than one
+  CV standard deviation (about 0.0013), and the final model is chosen as "the simplest within noise".
+* **How it was caught.** Audit prompt P8, item 3. The models are evaluated on the same five folds, so the right
+  yardstick is the standard deviation of the paired differences.
+* **Root cause.** The AI compared a difference between models with the spread of one model's fold scores.
+* **Check (executed).** Fold log-loss on the same folds: logistic regression 0.66204, gradient boosting 0.66208, soft
+  voting 0.66198 (these reproduce the report). Paired differences: boosting - logistic mean +0.00004, sd 0.00010;
+  voting - logistic mean -0.00006, sd 0.00005; voting - boosting mean -0.00009, sd 0.00005 with all five folds
+  negative. The unpaired sd is 13-26 times larger than the paired sd.
+* **Consequence.** The differences are tiny (at most 0.0001) but not pure noise: voting beats boosting in every fold.
+  The choice of logistic regression for interpretability stays defensible, because the gain is of order 10^-4 in
+  log-loss, but the sentence must say so instead of claiming equivalence "within one standard deviation". Five folds
+  are not independent samples, so no p-value is claimed. The wording is to be corrected in notebook cell 12/50 and in
+  report 7.1.
+* **Lesson.** Compare models with paired differences on identical folds.
+
+### A15 (M3) · Feature selection fitted on the same subsample as the CV that follows
+* **Flaw.** The 12 features were selected by L1 stability selection on the whole 2,000-match subsample, then the
+  tuning and the CV tables of Week 3 reuse that same subsample. Section B3 of the notebook teaches this exact trap, yet
+  the later CV scores are conditional on a selection that saw the labels of every fold.
+* **How it was caught.** Audit prompt P8, item 1. The validation set is not affected because the subsample comes from
+  training years only.
+* **Check (executed).** Logistic regression CV log-loss with the 12 features fixed beforehand: 0.66204 (sd 0.00129);
+  with an L1 selection (C = 0.003) refitted inside each fold: 0.66203 (sd 0.00128). Difference 0.00001.
+* **Consequence.** No measurable optimism in this project (n much larger than d). It is logged because it was a real
+  deviation from the project's own rule. The report should state that the CV scores are conditional on the selection.
+
+### A16 (M3 / M4) · Text not tied to the code
+* **Flaw.** (1) The summary cell says "Random forest with default leaves" while cell 11 sets `min_samples_leaf=50`
+  (the default is 1); the report says "Untuned", which is correct. (2) The model descriptions of cell 48 ("depth 8",
+  "200 sequential trees") are typed by hand instead of read from the tuned parameters. (3) Cell 38 and the calibration
+  figure use gradient boosting as `CANDIDATE`, while the report names logistic regression as the final model, so the
+  failure modes described are those of a model that is not the final one.
+* **How it was caught.** Audit prompt P8, item 6, then checked against the code of cells 11, 38 and 48.
+* **Fix (not yet applied).** Replace "default leaves" by "untuned"; build the descriptions from `dt_best` and
+  `hgb_best`; state in section G and in the report that the error analysis is for the best model on validation, or
+  re-run it with the final model.
 
 ### S1 (M1) · Rows without a target under-counted
 * **Flaw.** The specification draft states that 640 rows (0.03%) lack the point winner or server.
