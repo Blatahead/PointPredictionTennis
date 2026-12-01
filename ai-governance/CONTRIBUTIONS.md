@@ -36,5 +36,5 @@ module in the oral defence, and must author at least one entry in `PROMPT_LOG.md
 |---|---|---|---|---|
 | RINGOT Tom | M1 | Reviewed the Week 1 notebook and the Week 2 cleaning steps (sections 1-7). Checked the 11,239 removed rows, the 15 corrupted matches, and the pre-point score rebuild on sample matches. | P1-P5 | S1, S2, A1, A2, A3 |
 | BIRON Antonin | M2 | Reviewed Week 2 sections 8-10 with the AI explaining each step (exploration, baselines B0/B0b/B1, GroupKFold, metric choice, calibration). Checked and validated the Plotly figures of these sections. Added the missing legends and corrected text labels so the figures can be read on their own. Asked the AI for an audit of my sections (P7) and decided to keep GroupKFold by match with a stated limitation, and add a bootstrap over matches showing the break-point drop is not noise (section 8). | P7 | A12 |
-| LARTIGUE Alexandre | M3 + M4 (joint) | | | |
+| LARTIGUE Alexandre | M3 + M4 (joint) | Audited Week 3 sections A-H with a constrained prompt. The AI re-ran targeted checks that reproduced the 12 selected features, the break-point test and the CV scores of logistic regression, boosting, voting and the MLP. Logged four flaws (A13-A16) | P8 | A13-A16 |
 | HALMAERT Lois | M3 + M4 (joint) | | | |
