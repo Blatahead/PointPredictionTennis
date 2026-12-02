@@ -4,13 +4,13 @@
 text. Session of 25-26 November 2026.
 
 **Scope.** Every entry below happened in this project and is reproducible from the notebooks or from the session
-history. Nothing is invented. Entries A1-A16 are flaws produced by the AI assistant. Entries S1-S2 were found in the
+history. Nothing is invented. Entries A1-A18 are flaws produced by the AI assistant. Entries S1-S2 were found in the
 Week 1 specification draft; whether that draft was written with an AI tool must be confirmed by the team before
 submission.
 
 **Module owners (proposed, to confirm by the team, see `CONTRIBUTIONS.md`).**
 M1 data and leakage · M2 baseline and protocol · M3 models, selection, tuning · M4 out-of-course model, break
-points, final evaluation (M3 and M4 owned jointly by LARTIGUE Alexandre and HALMAERT Lois). The brief requires at least one entry per student: each owner must check, and if needed
+points, final evaluation (M3 and M4 owned jointly by LARTIGUE Alexandre and HALMAERT Loïs). The brief requires at least one entry per student: each owner must check, and if needed
 rewrite, the entries of their module.
 
 ---
@@ -36,6 +36,8 @@ rewrite, the entries of their module.
 | A14 | M3 / M4 | "Gaps within one CV standard deviation" uses the unpaired SD; paired SD is 13-26 times smaller | medium | paired differences computed; wording to correct |
 | A15 | M3 | Features selected on the whole CV subsample, then used inside CV | low | measured effect nil (0.66204 vs 0.66203) |
 | A16 | M3 / M4 | Text not tied to the code (RF "default leaves", hard-coded model descriptions, error analysis on a non-final model) | low | wording to correct |
+| A17 | M4 | False claim in the Week 4 summary and the report: "two largest coefficients" ignored the draw coefficient (-0.112) | medium | text rewritten from the printed coefficients |
+| A18 | M4 | Legend drawn over the title of the Wimbledon 2023 figure (section never executed before) | low | legend moved below the plot; figure re-exported and checked |
 | S1 | M1 | Rows without target under-counted (640 vs 11,239) | medium | count of values outside {1,2} |
 
 Leakage check required by the governance policy: no scaler, imputer, feature selector or SMOTE is fitted before
@@ -207,6 +209,24 @@ Lab 4 demonstration of the leakage trap, labelled as such.
 * **Fix (not yet applied).** Replace "default leaves" by "untuned"; build the descriptions from `dt_best` and
   `hgb_best`; state in section G and in the report that the error analysis is for the best model on validation, or
   re-run it with the final model.
+
+### A17 (M4) · False claim on the largest coefficients of the final model
+* **Flaw.** The Week 4 summary and the report (section 7.3), both drafted by the AI, said that "the two largest
+  standardised coefficients are the ranking gap (0.106) and the in-match serve rate (0.104)". The coefficients printed
+  in section 5 of the notebook show that `draw_women` (-0.112) is larger in absolute value.
+* **How it was caught.** Audit prompt P9, item 5 (claims vs printed outputs), checked against the output of section 5.
+* **Fix.** Text rewritten in the notebook summary and in the report: the largest coefficient in absolute value is the
+  draw, followed by the ranking gap and the in-match serve rate.
+* **Lesson.** A ranking of coefficients must say whether it is by value or by absolute value, and be read from the
+  printed table.
+
+### A18 (M4) · Legend drawn over the title of the Wimbledon 2023 figure
+* **Flaw.** Section 7 of Week 4 placed the legend above the plot (`legend=dict(y=1.08)`), where it was drawn over the
+  figure title. The section had never been executed in the stored notebook, so the figure had never been looked at.
+* **How it was caught.** Full re-run of the notebook on 1 December 2026 and inspection of the exported figure
+  (`report/figures/w4_match_timeline_wimbledon2023.png`).
+* **Fix.** Legend moved below the plot (horizontal, centred); figure re-exported and checked.
+* **Lesson.** A figure is checked once it is exported, not from its code.
 
 ### S1 (M1) · Rows without a target under-counted
 * **Flaw.** The specification draft states that 640 rows (0.03%) lack the point winner or server.

@@ -1,4 +1,4 @@
-# Group XX · Why do servers lose break points?
+# Lartigue_Ringot_Halmaert_Biron · Why do servers lose break points?
 
 Predicting point outcomes in Grand Slam singles from the pre-point match state (ESILV A4, Machine Learning 2026-2027).
 
@@ -11,7 +11,7 @@ notebooks/
   Week3_models_and_experiments.ipynb
   Week4_final_evaluation.ipynb
 report/
-  Report_Group_XX.pdf
+  Report_Lartigue_Ringot_Halmaert_Biron.pdf
   figures/                       PNG (report) and interactive HTML versions of every figure
 ai-governance/
   CONTRIBUTIONS.md  PROMPT_LOG.md  AI_AUDIT.md

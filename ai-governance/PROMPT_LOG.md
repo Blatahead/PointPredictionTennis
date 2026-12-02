@@ -7,7 +7,7 @@ are logged; routine requests (formatting, plotting library, re-runs) are not.
 
 **Who wrote the prompts.** P1-P5 were typed by RINGOT Tom, P6 was written by the AI assistant itself to a
 sub-agent, P7 was typed by BIRON Antonin (separate session, 28 November 2026).P8 was submitted by LARTIGUE Alexandre
-on 29 November 2026
+on 29 November 2026. P9 was typed by HALMAERT Loïs (separate session, 2 December 2026).
 The governance policy requires at least one entry per student: the other members
 must add an entry for a prompt **they actually used** (see the template at the end). Entries must not be
 attributed to a member who did not write them.
@@ -189,6 +189,58 @@ logistic regression has 0.66203, gradient boosting has 0.66208.
 - **A16 (claims vs. outputs — implemented):** updated the markdown cells so every reported metric, feature count, and conclusion explicitly matches a printed notebook output (and stored all cell outputs cleanly).
 - **A13 (MLP early stopping — documented only):** left `early_stopping=True` unchanged because the MLP (0.66270) is not selected over soft voting (0.66198) or logistic regression (0.66204); noted the majority-class accuracy plateau as a limitation rather than refactoring the training loop.
 - **A15 (L1 selection outside CV — documented only):** kept the 12-feature set as-is since re-running L1 inside each fold produced zero measurable difference on CV log-loss; flagged the theoretical leakage in the methodology section without changing the pipeline.
+
+### P9 · Audit of Week 4 (M4): test set, bootstrap, paired comparisons, break-point test, claims (HALMAERT Loïs)
+**Stake.** Validity of the final evaluation on the test years 2023-2024: test set used once, resampling unit of the
+bootstrap, paired comparisons, assumptions of the break-point test, and written claims vs printed outputs.
+
+**Prompt (verbatim).**
+> You are a reviewer, not an author: audit my Week 4 notebook (M4, final evaluation on the 2023-2024 test set) and do not modify any file.
+>
+> 1. Test set: check that 2023-2024 is used only once, and that nothing (the model, C=0.001, the 12 features, the groups of the failure-mode analysis) was chosen after looking at it.
+> 2. Bootstrap over matches: which assumption does it make? Is it plausible when the same players come back across matches and tournaments? If not, which fallback (e.g. bootstrap over tournaments or players) and what would it change?
+> 3. Paired comparisons (final vs B0, final vs B1): are the differences computed on the same resamples, and is "better in 98.3% of resamples" a valid way to report it?
+> 4. Break-point test on the test years (logistic regression with errors clustered by match): list its assumptions, say which ones the code checks, and what to do if they fail.
+> 5. Claims vs outputs: every sentence of the Week 4 summary and of the report's test section must match a number printed by the notebook.
+>
+> For each finding: location, severity, evidence (exact line or number) and two fix options. If you find nothing for an item, say what you checked. Do not invent findings. Give me options, I decide.
+
+**What the constraints did.** Read-only audit with options instead of a single fix, no invented findings, and a
+statement of what was checked when nothing was found. Deviation to disclose: to measure what the fallbacks would
+change, the AI ran separate scripts on the repository data (same library versions as `requirements.txt`, Python
+3.14.6 instead of 3.14.7) without modifying the notebook during the audit; these checks were then added as section 8
+of the notebook. The AI also made an error in its own audit: it first gave a Bonferroni interval at the 99.375% level
+(8 comparisons) instead of 98.75% (4 comparisons); it was corrected before the decision and the conclusion is unchanged.
+
+**What the AI produced and what was checked.**
+* (1) Week 4 uses the test years only for evaluation: the model, C = 0.001 and the 12 features are fixed from Week 3.
+  Low: the ranking-gap terciles of section 6 are recomputed on the test years (the groups were fixed in Weeks 2 and 3,
+  not the cut-points), and the test years appear in the Week 1 exploration (server rate by year, descriptive only).
+  Medium: the Week 4 introduction reused the "within noise" argument of A14. Not verifiable from git: the order of
+  the decisions (all notebooks were added in one commit on 28 November).
+* (2) The bootstrap assumes independent matches, but 400 servers play a median of 4 test matches each (max 24) and
+  75.4% of test points are served by players with 5 or more matches. A bootstrap over tournaments is not usable (4
+  tournaments). Resampling server players instead of matches widens the final - B0 interval by about 50% and changes
+  no conclusion.
+* (3) The differences are paired (same resampled matches for the three models). The share of resamples where the
+  final model is better is a descriptive bootstrap quantity (close to a one-sided p-value), not the probability that
+  the model is better. Final - B1 on break points is borderline: its upper 95% bound is close to 0 (-0.00009 to
+  +0.00001 over 20 seeds in the audit; -0.00007 to -0.00002 over the 10 seeds of section 8) and its Bonferroni
+  interval for the four comparisons includes 0 ([-0.00127, 0.00010]).
+* (4) The break-point regression converged, but the code did not check it. `break_point` is fully determined by the
+  score in regular games, so the test measures the effect beyond a linear score effect (already stated). Unchanged
+  with errors clustered by server player (p = 0.199) and with the score counters as categories (0.021, p = 0.546).
+* (5) All numbers of the summary table and of report sections 7.2-7.4 match the printed outputs, except one false
+  claim (A17: the "two largest coefficients" left out `draw_women`, larger in absolute value) and statements that were
+  not printed or not supported: the reason given for the lower test log-loss (the server rates differ by only 0.07
+  points), the share of returner predictions, the serve rate on break points, the missing rankings, and the women's
+  drift (only in 2024).
+
+**Decision (HALMAERT Loïs).** Keep the final model and the main results. Apply the first option for each finding:
+rewrite the introduction (A14), the summary and report sections 7.2-7.3 (A17 and the other wording points), report
+final - B1 on break points as borderline, keep the test-set terciles but state it as a limit, and add section 8 so
+that every number quoted in the text is printed by the notebook. The report sentence of section 7.1 that uses the
+unpaired standard deviation belongs to Week 3 (A14) and is left to its owner.
 
 ---
 
