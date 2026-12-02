@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Report Group XX: Break points in Grand Slam tennis</title>
+<title>Report Lartigue_Ringot_Halmaert_Biron: Break points in Grand Slam tennis</title>
 <style>
   @page { size: A4; margin: 18mm 17mm 18mm 17mm; }
   :root { --ink:#111; --ink2:#444; --rule:#d9d8d3; --accent:#2a78d6; --soft:#f3f6fb; }
@@ -34,7 +34,7 @@
 <body>
 
 <h1>Why do servers lose break points?<br><span style="font-weight:400;font-size:13pt">Predicting point outcomes in Grand Slam singles from the pre-point match state</span></h1>
-<div class="meta">Group XX · RINGOT Tom, LARTIGUE Alexandre, BIRON Antonin, HALMAERT Lois · ESILV A4, Machine Learning 2026-2027 · Data &amp; AI specialisation</div>
+<div class="meta">Lartigue_Ringot_Halmaert_Biron · RINGOT Tom, LARTIGUE Alexandre, BIRON Antonin, HALMAERT Loïs · ESILV A4, Machine Learning 2026-2027 · Data &amp; AI specialisation</div>
 
 <div class="box"><b>Use of AI tools.</b> An AI coding assistant (Claude, Anthropic, used through Claude Code) was used as an engineering accelerator: to draft notebook code, run experiments and draft parts of this report. Every number in this report comes from the executed notebooks. The errors the assistant made and how they were caught are recorded in <code>ai-governance/AI_AUDIT.md</code>; the prompts used for high-stakes decisions are in <code>PROMPT_LOG.md</code>; module ownership is in <code>CONTRIBUTIONS.md</code>. The team made the design decisions (task, split, feature set, final model).</div>
 
@@ -128,14 +128,14 @@ Log-loss is the primary metric because the useful output is a probability; Brier
 <tr class="best"><td>Final logistic regression</td><td class="n">0.6590 [0.6570, 0.6607]</td><td class="n">0.564 [0.560, 0.567]</td><td class="n">61.9%</td><td class="n">0.6712 [0.6682, 0.6741]</td></tr>
 </table>
 <p class="cap">95% intervals from 1,000 bootstrap resamples of matches (points of a match kept together). 185,511 points, 17,015 break points.</p>
-<p><b>Paired differences</b> (same resampled matches for both models): final &minus; B0 = <b>&minus;0.0059 [&minus;0.0066, &minus;0.0053]</b> on all points and &minus;0.0054 [&minus;0.0074, &minus;0.0034] on break points; final &minus; B1 = &minus;0.0007 [&minus;0.0009, &minus;0.0004] (break points: &minus;0.00057 [&minus;0.00112, &minus;0.00003], borderline). The gain over the server rule is small in absolute terms but clearly not noise; accuracy is identical to the rule, confirming that accuracy could not rank the models.</p>
+<p><b>Paired differences</b> (same resampled matches for both models): final &minus; B0 = <b>&minus;0.0059 [&minus;0.0066, &minus;0.0053]</b> on all points and &minus;0.0054 [&minus;0.0074, &minus;0.0034] on break points; final &minus; B1 = &minus;0.0007 [&minus;0.0009, &minus;0.0004] (break points: &minus;0.00057 [&minus;0.00112, &minus;0.00003], borderline: the upper bound stays just below 0 across random seeds (&minus;0.00007 to &minus;0.00002) and the interval includes 0 once the four comparisons are corrected for, Bonferroni 98.75% [&minus;0.00127, 0.00010]). The gain over the server rule is small in absolute terms but clearly not noise; accuracy is identical to the rule, confirming that accuracy could not rank the models. The same players come back across matches: resampling server players instead of matches widens the final &minus; B0 interval by about 50% and changes no conclusion (Week 4, section 8).</p>
 <div class="two">
 <figure><img src="figures/w4_test_logloss_ci.png"><figcaption>Fig. 5. Test log-loss with 95% bootstrap intervals.</figcaption></figure>
 <figure><img src="figures/w3_tree_depth_curve.png"><figcaption>Fig. 6. Decision tree: training vs cross-validated log-loss (log scale). Overfitting beyond depth 5.</figcaption></figure>
 </div>
 
 <h3>7.3 Is there a pressure effect on break points?</h3>
-<p>Logistic regression (statsmodels) of <code>server_won</code> on the 12 features, with standard errors clustered by match. Once the in-game score, the ranking gap and the server's in-match serve rate are controlled, the break-point coefficient is <b>0.0007 [&minus;0.012, 0.014], p = 0.91</b> on the training years, and <b>0.026 [&minus;0.014, 0.065], p = 0.20</b> on the test years, although the raw gap on the test years is &minus;2.9 points (59.3% vs 62.1%). The lower break-point rate is explained by <i>who</i> reaches break points: servers who are already serving badly in that match. In the final model the two largest standardised coefficients are the ranking gap (0.106) and the in-match serve rate (0.104); the break-point coefficient is 0.0001.</p>
+<p>Logistic regression (statsmodels) of <code>server_won</code> on the 12 features, with standard errors clustered by match. Once the in-game score, the ranking gap and the server's in-match serve rate are controlled, the break-point coefficient is <b>0.0007 [&minus;0.012, 0.014], p = 0.91</b> on the training years, and <b>0.026 [&minus;0.014, 0.065], p = 0.20</b> on the test years, although the raw gap on the test years is &minus;2.9 points (59.3% vs 62.1%). The lower break-point rate is explained by <i>who</i> reaches break points: servers who are already serving badly in that match (in-match serve rate 58.6% on break points vs 62.2% on other points). The test result is unchanged with errors clustered by server player (p = 0.20) and with the score counters as categories (0.021 [&minus;0.047, 0.090], p = 0.55). In the final model the largest standardised coefficient in absolute value is the draw (&minus;0.112: servers win fewer points in the women's draw), followed by the ranking gap (0.106) and the in-match serve rate (0.104); the break-point coefficient is 0.0001.</p>
 
 <h3>7.4 Calibration and failure modes</h3>
 <div class="two">
